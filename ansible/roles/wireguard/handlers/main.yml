@@ -1,2 +1,4 @@
 ---
-# relance de wg0 quand la configuration change
+- name: Redemarrer vpn
+  ansible.builtin.command: docker restart vpn
+  changed_when: true

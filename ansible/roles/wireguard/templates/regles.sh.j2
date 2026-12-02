@@ -1,0 +1,23 @@
+#!/bin/sh
+# Règles du pare-feu du conteneur vpn, générées par Ansible (rôle wireguard)
+# Elles sont appliquées à chaque démarrage du conteneur.
+
+# Par défaut, rien ne traverse le conteneur vpn
+iptables -P FORWARD DROP
+
+# Les réponses des connexions déjà établies passent
+iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+# Un salarié ne peut pas joindre un autre salarié dans le tunnel
+iptables -A FORWARD -i wg0 -o wg0 -j DROP
+
+# Tunnel vers l'intranet en HTTPS
+iptables -A FORWARD -i wg0 -s {{ reseau_tunnel }} -d {{ ip_intranet }} -p tcp --dport 443 -j ACCEPT
+
+# Tunnel vers le DNS interne
+iptables -A FORWARD -i wg0 -s {{ reseau_tunnel }} -d {{ ip_dns }} -p udp --dport 53 -j ACCEPT
+iptables -A FORWARD -i wg0 -s {{ reseau_tunnel }} -d {{ ip_dns }} -p tcp --dport 53 -j ACCEPT
+
+# Les conteneurs internes n'ont pas de route vers le tunnel :
+# le vpn remplace l'adresse du salarié par la sienne (172.20.0.2)
+iptables -t nat -A POSTROUTING -s {{ reseau_tunnel }} -d {{ reseau_interne }} -j MASQUERADE
