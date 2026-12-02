@@ -1,0 +1,8 @@
+---
+- name: Redemarrer intranet
+  ansible.builtin.command: docker restart intranet
+  changed_when: true
+
+- name: Redemarrer dns
+  ansible.builtin.command: docker restart dns
+  changed_when: true
