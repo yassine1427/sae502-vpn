@@ -1,0 +1,12 @@
+# Fichier généré par Ansible (rôle services)
+server {
+    listen 443 ssl;
+    server_name intranet.{{ domaine }};
+
+    ssl_certificate     /etc/nginx/certs/intranet.crt;
+    ssl_certificate_key /etc/nginx/certs/intranet.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+}

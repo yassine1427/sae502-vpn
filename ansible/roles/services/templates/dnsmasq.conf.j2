@@ -1,0 +1,11 @@
+# Fichier généré par Ansible (rôle services)
+# DNS interne de l'entreprise
+no-resolv
+no-hosts
+domain-needed
+bogus-priv
+local=/{{ domaine }}/
+address=/intranet.{{ domaine }}/{{ ip_intranet }}
+address=/dns.{{ domaine }}/{{ ip_dns }}
+address=/vpn.{{ domaine }}/{{ ip_vpn_interne }}
+log-queries

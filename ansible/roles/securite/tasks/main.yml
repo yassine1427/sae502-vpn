@@ -1,2 +1,57 @@
 ---
-# Rôle securite : à écrire
+- name: Installer ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Créer l'utilisateur d'administration (non root, sudo)
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    password: "{{ vault_mot_de_passe_sudo | password_hash('sha512', 'sae502sel') }}"
+
+- name: Autoriser la clé SSH du poste de gestion pour l'utilisateur d'administration
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') + '/.ssh/id_ed25519.pub') }}"
+    state: present
+
+- name: Interdire la connexion SSH par mot de passe et en root
+  ansible.builtin.template:
+    src: durcissement-ssh.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-durcissement.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redemarrer ssh
+
+- name: Pare-feu, entrant refusé par défaut
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: Pare-feu, sortant autorisé par défaut
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Pare-feu, SSH seulement depuis le poste de gestion
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "{{ ip_poste_gestion }}"
+    comment: SSH depuis le poste de gestion
+
+- name: Pare-feu, WireGuard depuis partout
+  community.general.ufw:
+    rule: allow
+    port: "{{ wg_port }}"
+    proto: udp
+    comment: WireGuard
+
+- name: Activer le pare-feu
+  community.general.ufw:
+    state: enabled

@@ -1,0 +1,13 @@
+# Fichier généré par Ansible (rôle wireguard), ne pas modifier à la main
+[Interface]
+Address = {{ wg_ip_serveur }}/24
+ListenPort = {{ wg_port }}
+PrivateKey = {{ vault_wg_cle_privee_serveur }}
+{% for s in salaries %}
+
+[Peer]
+# {{ s.nom }}
+PublicKey = {{ cles_publiques[s.nom] }}
+PresharedKey = {{ cles_psk[s.nom] }}
+AllowedIPs = {{ s.ip_tunnel }}/32
+{% endfor %}

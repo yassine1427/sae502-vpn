@@ -1,6 +1,111 @@
 ---
-# Tests de validation T1 à T10 du cahier des charges
-- name: Tests de validation
+# Tests de validation du cahier des charges
+# ansible-playbook tests.yml --ask-vault-pass
+- name: Tests sur la VM (T2 à T6)
   hosts: vpn
   become: true
-  tasks: []
+  gather_facts: false
+  tasks:
+    - name: Couper le VPN sur les deux conteneurs salariés avant de commencer
+      ansible.builtin.command: "docker exec {{ item }} wg-quick down wg0"
+      loop: "{{ conteneurs_demo }}"
+      failed_when: false
+      changed_when: false
+
+    - name: T5 - Sans VPN, l'intranet ne répond pas
+      ansible.builtin.command: >-
+        docker exec salarie1 curl -s --max-time 5 --cacert /certs/ca.crt
+        --resolve intranet.{{ domaine }}:443:{{ ip_intranet }}
+        https://intranet.{{ domaine }}
+      register: t5
+      changed_when: false
+      failed_when: t5.rc == 0
+
+    - name: Monter le VPN sur les deux conteneurs salariés
+      ansible.builtin.command: "docker exec {{ item }} wg-quick up wg0"
+      loop: "{{ conteneurs_demo }}"
+      changed_when: false
+
+    - name: T3 - Avec le VPN, l'intranet répond 200 et le certificat est vérifié
+      ansible.builtin.command: >-
+        docker exec salarie1 curl -s -o /dev/null -w "%{http_code}" --max-time 10
+        --cacert /certs/ca.crt https://intranet.{{ domaine }}
+      register: t3
+      changed_when: false
+      failed_when: t3.stdout != "200"
+
+    - name: T2 - Poignée de main avec le serveur
+      ansible.builtin.command: docker exec salarie1 wg show wg0 latest-handshakes
+      register: t2
+      changed_when: false
+      failed_when: (t2.stdout.split() | last | int) == 0
+
+    - name: T4 - Le DNS interne donne l'adresse de l'intranet
+      ansible.builtin.command: "docker exec salarie1 nslookup intranet.{{ domaine }} {{ ip_dns }}"
+      register: t4
+      changed_when: false
+      failed_when: ip_intranet not in t4.stdout
+
+    - name: T6 - Ping de salarie1 vers salarie2 dans le tunnel refusé
+      ansible.builtin.command: docker exec salarie1 ping -c 2 -W 2 10.8.0.12
+      register: t6_ping_salarie
+      changed_when: false
+      failed_when: t6_ping_salarie.rc == 0
+
+    - name: T6 - Ping de salarie1 vers l'intranet refusé
+      ansible.builtin.command: "docker exec salarie1 ping -c 2 -W 2 {{ ip_intranet }}"
+      register: t6_ping_intranet
+      changed_when: false
+      failed_when: t6_ping_intranet.rc == 0
+
+    - name: T6 - Scan des ports de l'intranet et du DNS à travers le tunnel
+      ansible.builtin.command: "docker exec salarie1 nmap -Pn -p 22,53,80,443,8080 {{ ip_intranet }} {{ ip_dns }}"
+      register: t6_nmap
+      changed_when: false
+
+    - name: T6 - Seuls 443 (intranet) et 53 (DNS) sont ouverts
+      ansible.builtin.assert:
+        that:
+          - t6_nmap.stdout is search('443/tcp\s+open')
+          - t6_nmap.stdout is search('53/tcp\s+open')
+          - t6_nmap.stdout is not search('22/tcp\s+open')
+          - t6_nmap.stdout is not search('80/tcp\s+open')
+          - t6_nmap.stdout is not search('8080/tcp\s+open')
+        success_msg: "Seuls 443 et 53 sont ouverts"
+
+    - name: T6 - Règles ufw de la VM
+      ansible.builtin.command: ufw status
+      register: t6_ufw
+      changed_when: false
+
+    - name: T6 - ufw autorise seulement SSH et WireGuard
+      ansible.builtin.assert:
+        that:
+          - "'22/tcp' in t6_ufw.stdout"
+          - "'51820/udp' in t6_ufw.stdout"
+          - "'Status: active' in t6_ufw.stdout"
+
+    - name: Afficher le résultat du scan
+      ansible.builtin.debug:
+        var: t6_nmap.stdout_lines
+
+- name: Test sur le poste de gestion (T10)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: T10 - Aucune clé privée WireGuard en clair dans le dépôt
+      ansible.builtin.command: git grep -nE "PrivateKey *= *[A-Za-z0-9+/]{43}="
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: t10
+      changed_when: false
+      failed_when: t10.rc != 1
+
+    - name: T10 - Le coffre Vault est chiffré
+      ansible.builtin.command: head -1 group_vars/all/vault.yml
+      args:
+        chdir: "{{ playbook_dir }}"
+      register: t10_vault
+      changed_when: false
+      failed_when: "'$ANSIBLE_VAULT' not in t10_vault.stdout"

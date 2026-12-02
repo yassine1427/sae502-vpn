@@ -1,2 +1,134 @@
 ---
-# Rôle wireguard : à écrire
+- name: Installer wireguard-tools sur la VM
+  ansible.builtin.apt:
+    name: wireguard-tools
+    state: present
+
+- name: Charger les modules du noyau à chaque démarrage
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/vpn.conf
+    content: |
+      wireguard
+      iptable_filter
+      iptable_nat
+      xt_conntrack
+      xt_MASQUERADE
+      nft_compat
+    mode: "0644"
+
+- name: Charger les modules du noyau maintenant
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - wireguard
+    - iptable_filter
+    - iptable_nat
+    - xt_conntrack
+    - xt_MASQUERADE
+    - nft_compat
+
+- name: Créer les dossiers de WireGuard
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - /etc/wireguard
+    - /etc/wireguard/serveur
+    - /etc/wireguard/clients
+
+- name: Créer un dossier de clés par salarié
+  ansible.builtin.file:
+    path: "/etc/wireguard/clients/{{ item.nom }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: "{{ salaries }}"
+
+- name: Générer les clés d'un salarié (seulement si elles n'existent pas)
+  ansible.builtin.shell: |
+    umask 077
+    wg genkey > prive.key
+    wg pubkey < prive.key > public.key
+    wg genpsk > psk.key
+    date "+%Y-%m-%d" > date_creation
+  args:
+    chdir: "/etc/wireguard/clients/{{ item.nom }}"
+    creates: "/etc/wireguard/clients/{{ item.nom }}/prive.key"
+  loop: "{{ salaries }}"
+
+- name: Lire les clés publiques
+  ansible.builtin.slurp:
+    src: "/etc/wireguard/clients/{{ item.nom }}/public.key"
+  loop: "{{ salaries }}"
+  register: lecture_publiques
+
+- name: Lire les clés pré-partagées
+  ansible.builtin.slurp:
+    src: "/etc/wireguard/clients/{{ item.nom }}/psk.key"
+  loop: "{{ salaries }}"
+  register: lecture_psk
+  no_log: true
+
+- name: Lire les clés privées des salariés
+  ansible.builtin.slurp:
+    src: "/etc/wireguard/clients/{{ item.nom }}/prive.key"
+  loop: "{{ salaries }}"
+  register: lecture_privees
+  no_log: true
+
+- name: Ranger les clés par nom de salarié
+  ansible.builtin.set_fact:
+    cles_publiques: "{{ dict(salaries | map(attribute='nom') | zip(lecture_publiques.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+    cles_psk: "{{ dict(salaries | map(attribute='nom') | zip(lecture_psk.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+    cles_privees: "{{ dict(salaries | map(attribute='nom') | zip(lecture_privees.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+  no_log: true
+
+- name: Calculer la clé publique du serveur
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ vault_wg_cle_privee_serveur }}"
+  register: calcul_publique_serveur
+  changed_when: false
+  no_log: true
+
+- name: Garder la clé publique du serveur
+  ansible.builtin.set_fact:
+    wg_cle_publique_serveur: "{{ calcul_publique_serveur.stdout }}"
+
+- name: Écrire wg0.conf du serveur
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/serveur/wg0.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Redemarrer vpn
+
+- name: Écrire les règles iptables du conteneur vpn
+  ansible.builtin.template:
+    src: regles.sh.j2
+    dest: /etc/wireguard/serveur/regles.sh
+    owner: root
+    group: root
+    mode: "0700"
+  notify: Redemarrer vpn
+
+- name: Lister les dossiers de clés présents sur la VM
+  ansible.builtin.find:
+    paths: /etc/wireguard/clients
+    file_type: directory
+  register: dossiers_clients
+
+- name: Supprimer les clés des salariés retirés de la liste
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ dossiers_clients.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: (item.path | basename) not in (salaries | map(attribute='nom') | list)

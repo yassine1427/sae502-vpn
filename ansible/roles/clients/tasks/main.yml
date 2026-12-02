@@ -1,0 +1,71 @@
+---
+- name: Fichier de connexion de chaque salarié
+  ansible.builtin.template:
+    src: client.conf.j2
+    dest: "/etc/wireguard/clients/{{ item.nom }}/{{ item.nom }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Fichier de connexion pour les conteneurs de démo
+  ansible.builtin.template:
+    src: client-demo.conf.j2
+    dest: "/etc/wireguard/clients/{{ item.nom }}/wg0-demo.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Guide de chaque salarié
+  ansible.builtin.template:
+    src: guide.md.j2
+    dest: "/etc/wireguard/clients/{{ item.nom }}/guide-{{ item.nom }}.md"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Récupérer le fichier de connexion sur le poste de gestion
+  ansible.builtin.fetch:
+    src: "/etc/wireguard/clients/{{ item.nom }}/{{ item.nom }}.conf"
+    dest: "{{ playbook_dir }}/../livrables/{{ item.nom }}/"
+    flat: true
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Récupérer le guide sur le poste de gestion
+  ansible.builtin.fetch:
+    src: "/etc/wireguard/clients/{{ item.nom }}/guide-{{ item.nom }}.md"
+    dest: "{{ playbook_dir }}/../livrables/{{ item.nom }}/"
+    flat: true
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Récupérer le certificat de l'autorité pour chaque salarié
+  ansible.builtin.fetch:
+    src: /opt/vpn/ca/ca.crt
+    dest: "{{ playbook_dir }}/../livrables/{{ item.nom }}/ca.crt"
+    flat: true
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: Copier le fichier de connexion dans les conteneurs de démo
+  community.docker.docker_container_copy_into:
+    container: "{{ item.nom }}"
+    path: "/etc/wireguard/clients/{{ item.nom }}/wg0-demo.conf"
+    container_path: /etc/wireguard/wg0.conf
+    mode: 0600
+  loop: "{{ salaries }}"
+  loop_control:
+    label: "{{ item.nom }}"
+  when: item.nom in conteneurs_demo

@@ -1,5 +1,6 @@
 ---
 # Liste des salariés autorisés à se connecter au VPN.
+# Ajouter une ligne puis relancer site.yml donne l'accès.
 # Retirer une ligne puis relancer site.yml coupe l'accès.
 salaries:
   - nom: salarie1

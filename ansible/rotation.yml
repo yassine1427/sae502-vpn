@@ -1,6 +1,19 @@
 ---
-# Rotation des clés : -e salarie=nom pour un seul salarié, sans paramètre pour tous
-- name: Rotation des clés WireGuard
+# Rotation des clés WireGuard
+#   Un salarié : ansible-playbook rotation.yml -e salarie=salarie1 --ask-vault-pass
+#   Tous       : ansible-playbook rotation.yml --ask-vault-pass
+- name: Supprimer les anciennes clés
   hosts: vpn
   become: true
-  tasks: []
+  tasks:
+    - name: Supprimer le dossier de clés du ou des salariés visés
+      ansible.builtin.file:
+        path: "/etc/wireguard/clients/{{ item.nom }}"
+        state: absent
+      loop: "{{ salaries }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      when: salarie is not defined or item.nom == salarie
+
+- name: Générer les nouvelles clés et les nouveaux fichiers de connexion
+  ansible.builtin.import_playbook: site.yml

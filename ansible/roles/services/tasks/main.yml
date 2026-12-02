@@ -1,2 +1,44 @@
 ---
-# Rôle services : à écrire
+- name: Créer les dossiers du projet sur la VM
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/vpn
+    - /opt/vpn/intranet
+    - /opt/vpn/dns
+
+- name: Copier les Dockerfile et le docker-compose.yml
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../docker/"
+    dest: /opt/vpn/
+    owner: root
+    group: root
+  register: copie_docker
+
+- name: Configuration Nginx de l'intranet
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /opt/vpn/intranet/default.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redemarrer intranet
+
+- name: Configuration dnsmasq du DNS interne
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: /opt/vpn/dns/dnsmasq.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redemarrer dns
+
+- name: Construire et lancer les conteneurs
+  community.docker.docker_compose_v2:
+    project_src: /opt/vpn
+    state: present
+    build: "{{ 'always' if copie_docker.changed else 'policy' }}"

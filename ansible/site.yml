@@ -1,4 +1,6 @@
 ---
+# Déploie tout, de la VM vide jusqu'au service qui marche.
+# À relancer après chaque ajout ou retrait de salarié dans group_vars/all/salaries.yml
 - name: Déploiement du VPN des télétravailleurs
   hosts: vpn
   become: true

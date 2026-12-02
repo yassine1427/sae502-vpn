@@ -1,6 +1,9 @@
+name: vpn
+
 services:
   vpn:
     build: ./vpn
+    image: sae502/vpn
     container_name: vpn
     cap_add:
       - NET_ADMIN
@@ -8,6 +11,8 @@ services:
       - net.ipv4.ip_forward=1
     ports:
       - "51820:51820/udp"
+    volumes:
+      - /etc/wireguard/serveur:/etc/wireguard:ro
     networks:
       net_externe:
         ipv4_address: 172.30.0.2
@@ -17,7 +22,11 @@ services:
 
   intranet:
     build: ./intranet
+    image: sae502/intranet
     container_name: intranet
+    volumes:
+      - ./intranet/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - /opt/vpn/certs:/etc/nginx/certs:ro
     networks:
       net_interne:
         ipv4_address: 172.20.0.3
@@ -25,7 +34,10 @@ services:
 
   dns:
     build: ./dns
+    image: sae502/dns
     container_name: dns
+    volumes:
+      - ./dns/dnsmasq.conf:/etc/dnsmasq.conf:ro
     networks:
       net_interne:
         ipv4_address: 172.20.0.4
@@ -33,29 +45,39 @@ services:
 
   salarie1:
     build: ./salarie
+    image: sae502/salarie
     container_name: salarie1
     cap_add:
       - NET_ADMIN
+    volumes:
+      - /opt/vpn/ca/ca.crt:/certs/ca.crt:ro
     networks:
       net_externe:
         ipv4_address: 172.30.0.11
+    restart: unless-stopped
 
   salarie2:
     build: ./salarie
+    image: sae502/salarie
     container_name: salarie2
     cap_add:
       - NET_ADMIN
+    volumes:
+      - /opt/vpn/ca/ca.crt:/certs/ca.crt:ro
     networks:
       net_externe:
         ipv4_address: 172.30.0.12
+    restart: unless-stopped
 
 networks:
   net_interne:
+    name: net_interne
     internal: true
     ipam:
       config:
         - subnet: 172.20.0.0/24
   net_externe:
+    name: net_externe
     ipam:
       config:
         - subnet: 172.30.0.0/24
