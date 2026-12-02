@@ -1,2 +1,70 @@
 ---
-# Rôle certificats : à écrire
+- name: Installer la bibliothèque cryptography sur la VM
+  ansible.builtin.apt:
+    name: python3-cryptography
+    state: present
+
+- name: Créer le dossier de l'autorité de certification
+  ansible.builtin.file:
+    path: /opt/vpn/ca
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Créer le dossier du certificat de l'intranet
+  ansible.builtin.file:
+    path: /opt/vpn/certs
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Clé privée de l'autorité
+  community.crypto.openssl_privatekey:
+    path: /opt/vpn/ca/ca.key
+    mode: "0600"
+
+- name: Demande de certificat de l'autorité
+  community.crypto.openssl_csr:
+    path: /opt/vpn/ca/ca.csr
+    privatekey_path: /opt/vpn/ca/ca.key
+    common_name: "Autorite {{ domaine }}"
+    use_common_name_for_san: false
+    basic_constraints:
+      - "CA:TRUE"
+    basic_constraints_critical: true
+    key_usage:
+      - keyCertSign
+      - cRLSign
+    key_usage_critical: true
+
+- name: Certificat auto-signé de l'autorité
+  community.crypto.x509_certificate:
+    path: /opt/vpn/ca/ca.crt
+    csr_path: /opt/vpn/ca/ca.csr
+    privatekey_path: /opt/vpn/ca/ca.key
+    provider: selfsigned
+    mode: "0644"
+
+- name: Clé privée de l'intranet
+  community.crypto.openssl_privatekey:
+    path: /opt/vpn/certs/intranet.key
+    mode: "0600"
+
+- name: Demande de certificat de l'intranet
+  community.crypto.openssl_csr:
+    path: /opt/vpn/certs/intranet.csr
+    privatekey_path: /opt/vpn/certs/intranet.key
+    common_name: "intranet.{{ domaine }}"
+    subject_alt_name:
+      - "DNS:intranet.{{ domaine }}"
+
+- name: Certificat de l'intranet signé par l'autorité
+  community.crypto.x509_certificate:
+    path: /opt/vpn/certs/intranet.crt
+    csr_path: /opt/vpn/certs/intranet.csr
+    provider: ownca
+    ownca_path: /opt/vpn/ca/ca.crt
+    ownca_privatekey_path: /opt/vpn/ca/ca.key
+    mode: "0644"
