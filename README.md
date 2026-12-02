@@ -2,15 +2,17 @@
 
 Déploiement automatisé d'un serveur WireGuard qui donne aux salariés en télétravail un accès à l'intranet et au DNS interne de l'entreprise.
 
-Un seul fichier (`ansible/group_vars/all/salaries.yml`) contient la liste des salariés autorisés. On lance le playbook, chaque salarié de la liste reçoit son fichier de connexion et son guide, et un salarié retiré de la liste perd son accès.
+Un seul fichier (`ansible/group_vars/all/salaries.yml`) contient la liste des salariés autorisés. On lance le playbook : chaque salarié de la liste reçoit son fichier de connexion et son guide, et un salarié retiré de la liste perd son accès.
+
+Documentation : https://yassine1427.github.io/sae502-vpn/
 
 ## Outils
 
-- Ubuntu Server 24.04 (VM hôte)
+- Ubuntu Server 24.04 dans VirtualBox
 - Docker et Docker Compose
-- Ansible (dans un venv Python sur le poste de gestion) et ansible-vault
+- Ansible (venv Python) et ansible-vault
 - WireGuard, Nginx (HTTPS), dnsmasq, ufw et iptables
-- Sphinx pour la documentation
+- Sphinx et GitHub Pages pour la documentation
 
 ## Plan d'adressage
 
@@ -28,28 +30,15 @@ Un seul fichier (`ansible/group_vars/all/salaries.yml`) contient la liste des sa
 | salarie1 | 172.30.0.11, tunnel 10.8.0.11 | client de test |
 | salarie2 | 172.30.0.12, tunnel 10.8.0.12 | client de test |
 
-## Arborescence
+## Utilisation
 
-```
-ansible/
-  inventaire.ini
-  site.yml          déploie tout depuis une VM vide
-  rotation.yml      change les clés d'un salarié ou de tous
-  tests.yml         tests de validation T1 à T10
-  group_vars/all/   variables, liste des salariés, vault
-  roles/            docker, securite, certificats, wireguard, services, clients
-docker/             Dockerfile et config des conteneurs, docker-compose.yml
-docs/               documentation Sphinx
-```
+Depuis le dossier `ansible` :
 
-## Lancer le déploiement
-
-```bash
-cd ansible
-ansible-playbook -i inventaire.ini site.yml --ask-vault-pass
-```
+- déployer : `ansible-playbook site.yml --ask-vault-pass`
+- changer les clés d'un salarié : `ansible-playbook rotation.yml -e salarie=salarie1 --ask-vault-pass`
+- lancer les tests : `ansible-playbook tests.yml --ask-vault-pass`
 
 ## Branches
 
-- `main` : version stable, celle qui sert pour la démo
-- `dev` : travail en cours, fusionné dans `main` quand une étape marche
+- `main` : version stable, celle de la démo
+- `dev` : travail en cours, fusionné dans `main` par pull request
