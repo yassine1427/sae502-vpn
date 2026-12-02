@@ -1,27 +1,19 @@
-# Fichiers de connexion et guides générés pour les salariés
+# Fichiers de connexion et guides générés pour les salariés (contiennent des clés privées)
 livrables/
 
-# Clés WireGuard et certificats
+# Clés et certificats
 *.key
 *.pem
 *.psk
-*.conf.secret
-clients/
-wg0.conf
 
-# Mot de passe Vault (jamais sur GitHub)
+# Mot de passe du coffre Vault (jamais sur GitHub)
 .vault_pass
-*.vault_pass
 
-# Python / venv Ansible
+# Python
 .venv/
 venv/
 __pycache__/
 *.retry
 
-# Doc Sphinx générée
+# Documentation générée
 docs/build/
-
-# Divers
-.DS_Store
-*.swp
