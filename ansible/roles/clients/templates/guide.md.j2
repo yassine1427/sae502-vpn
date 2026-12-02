@@ -1,0 +1,40 @@
+# Accès VPN de {{ item.nom }}
+
+Ce dossier contient :
+
+- {{ item.nom }}.conf : ton fichier de connexion au VPN. Il est personnel, ne le partage pas.
+- ca.crt : le certificat de l'entreprise, pour que ton navigateur fasse confiance à l'intranet.
+
+## 1. Installer WireGuard
+
+1. Va sur https://www.wireguard.com/install/
+2. Télécharge et installe la version pour ton système (Windows, macOS, Android, iPhone ou Linux).
+
+## 2. Ajouter ta connexion
+
+1. Ouvre l'application WireGuard.
+2. Clique sur « Importer le(s) tunnel(s) depuis un fichier ».
+3. Choisis le fichier {{ item.nom }}.conf.
+4. La connexion {{ item.nom }} apparaît dans la liste.
+
+## 3. Faire confiance au certificat de l'entreprise (Windows)
+
+1. Double-clique sur ca.crt.
+2. Clique sur « Installer le certificat... ».
+3. Choisis « Utilisateur actuel », clique sur « Suivant ».
+4. Choisis « Placer tous les certificats dans le magasin suivant », clique sur « Parcourir... ».
+5. Choisis « Autorités de certification racines de confiance », clique sur « OK », puis « Suivant », puis « Terminer ».
+6. Clique sur « Oui » dans l'avertissement de sécurité.
+
+## 4. Se connecter
+
+1. Dans WireGuard, sélectionne {{ item.nom }} et clique sur « Activer ».
+2. Ouvre ton navigateur et va sur https://intranet.{{ domaine }}
+3. Quand tu as fini, clique sur « Désactiver ».
+
+## Informations
+
+- Ton adresse dans le VPN : {{ item.ip_tunnel }}
+- Serveur VPN : {{ ansible_host }}, port {{ wg_port }} en UDP
+- Tu as accès à l'intranet (HTTPS) et au DNS interne, rien d'autre.
+- En cas de perte ou de vol de ton ordinateur, préviens tout de suite le service informatique : ta clé sera changée.

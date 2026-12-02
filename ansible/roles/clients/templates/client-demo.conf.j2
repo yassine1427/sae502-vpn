@@ -1,0 +1,13 @@
+# Fichier de connexion VPN de {{ item.nom }} pour le conteneur de démo, généré par Ansible
+[Interface]
+PrivateKey = {{ cles_privees[item.nom] }}
+Address = {{ item.ip_tunnel }}/32
+PostUp = echo "nameserver {{ ip_dns }}" > /etc/resolv.conf
+PostDown = echo "nameserver 127.0.0.11" > /etc/resolv.conf
+
+[Peer]
+PublicKey = {{ wg_cle_publique_serveur }}
+PresharedKey = {{ cles_psk[item.nom] }}
+Endpoint = {{ ip_vpn_externe }}:{{ wg_port }}
+AllowedIPs = {{ reseau_tunnel }}, {{ reseau_interne }}
+PersistentKeepalive = 25
